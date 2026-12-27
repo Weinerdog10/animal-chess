@@ -945,7 +945,10 @@ document.body.append(gate);
 let account=null,making=true;
 try{account=JSON.parse(get("account"))}catch(e){}
 const nameBox=$("online").querySelector('input[type="text"]');nameBox.readOnly=true;
-const useName=n=>{nameBox.value=n;nameBox.onchange()};
+// signed-in username, top right
+const who=document.createElement("div");who.id="who";document.body.append(who);
+css.textContent+="#who{position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);right:8px;max-width:70%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:700;background:var(--card);color:var(--fg);border-radius:14px;padding:2px 12px}#who:empty{display:none}main{margin-top:28px}#corner{top:calc(env(safe-area-inset-top,0px) + 42px)!important}#settings input[type=password]{display:block;font:inherit;padding:6px;margin:4px 0 10px;max-width:100%}";
+const useName=n=>{nameBox.value=n;nameBox.onchange();who.textContent=n?"👤 "+n:""};
 const hash=async t=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)))].map(x=>x.toString(16).padStart(2,"0")).join("");
 let resetting=false;
 // a one-time code, shown once and stored only as a hash
@@ -979,6 +982,17 @@ async function submit(){
 $("gForgot").onclick=()=>{mode(false,true);$("gMsg").textContent="Type your code, then a new password in the password box."};
 $("gGo").onclick=submit;$("gNew").onclick=()=>mode(true);
 $("gPass").onkeydown=e=>{if(e.key==="Enter")submit()};
+const change=document.createElement("div");
+change.innerHTML='<h2>Change password</h2><label>Current password<input id="pOld" type="password" maxlength="64" autocomplete="current-password"></label><label>New password<input id="pNew" type="password" maxlength="64" autocomplete="new-password"></label><label>Type the new password again<input id="pAgain" type="password" maxlength="64" autocomplete="new-password"></label><button class="a" id="pGo">Change password</button><p id="pMsg" role="alert"></p>';
+$("settings").append(change);
+$("pGo").onclick=async()=>{
+  const say=t=>$("pMsg").textContent=t,old=$("pOld").value,next=$("pNew").value;
+  if(await hash(account.salt+old)!==account.h)return say("Your current password is wrong.");
+  if(next.length<4)return say("The new password needs at least 4 characters.");
+  if(next!==$("pAgain").value)return say("The two new passwords don’t match.");
+  account.h=await hash(account.salt+next);set("account",JSON.stringify(account));
+  $("pOld").value=$("pNew").value=$("pAgain").value="";say("Password changed.");
+};
 const out=document.createElement("button");out.className="a";out.textContent="Log out";$("settings").append(out);
 out.onclick=()=>{set("signed","0");useName("");mode(false);gate.hidden=false};
 if(account&&get("signed")==="1"){useName(account.u);if(account.r)gate.hidden=true;else giveCode()}else{useName("");mode(!account)}
